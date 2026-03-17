@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electricity Consumption Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0e1a;
+            --surface: #111827;
+            --surface2: #1a2236;
+            --border: #1e2d45;
+            --accent: #00d4ff;
+            --accent2: #ff6b35;
+            --accent3: #7c3aed;
+            --green: #10b981;
+            --text: #e2e8f0;
+            --muted: #64748b;
+            --font-display: 'Syne', sans-serif;
+            --font-mono: 'Space Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font-display);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 2.5rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+            background: linear-gradient(135deg, var(--accent), var(--accent3));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-left p {
+            color: var(--muted);
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            margin-top: 0.4rem;
+            letter-spacing: 0.05em;
+        }
+
+        .badge {
+            background: rgba(16,185,129,0.1);
+            border: 1px solid rgba(16,185,129,0.3);
+            color: var(--green);
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            padding: 0.4rem 0.8rem;
+            border-radius: 100px;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .badge::before {
+            content: '';
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.2s;
+            animation: fadeUp 0.5s ease both;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+        }
+
+        .stat-card.c1::before { background: var(--accent); }
+        .stat-card.c2::before { background: var(--accent2); }
+        .stat-card.c3::before { background: var(--green); }
+        .stat-card.c4::before { background: var(--accent3); }
+
+        .stat-label {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1;
+        }
+
+        .stat-card.c1 .stat-value { color: var(--accent); }
+        .stat-card.c2 .stat-value { color: var(--accent2); }
+        .stat-card.c3 .stat-value { color: var(--green); }
+        .stat-card.c4 .stat-value { color: var(--accent3); }
+
+        .stat-unit { font-size: 0.75rem; color: var(--muted); font-family: var(--font-mono); margin-top: 0.3rem; }
+
+        .model-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .metric-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
+        .metric-icon.mae  { background: rgba(0,212,255,0.1); }
+        .metric-icon.rmse { background: rgba(255,107,53,0.1); }
+        .metric-icon.r2   { background: rgba(16,185,129,0.1); }
+
+        .metric-name { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.2rem; }
+        .metric-val  { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
+        .metric-desc { font-size: 0.65rem; color: var(--muted); margin-top: 0.1rem; }
+
+        .charts-grid   { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+        .charts-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+
+        .chart-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+
+        .chart-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; }
+        .chart-title    { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
+        .chart-subtitle { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); margin-top: 0.2rem; }
+
+        .chart-tag { font-family: var(--font-mono); font-size: 0.6rem; padding: 0.2rem 0.5rem; border-radius: 4px; letter-spacing: 0.05em; }
+        .chart-tag.blue   { background: rgba(0,212,255,0.1);  color: var(--accent);  border: 1px solid rgba(0,212,255,0.2); }
+        .chart-tag.orange { background: rgba(255,107,53,0.1); color: var(--accent2); border: 1px solid rgba(255,107,53,0.2); }
+        .chart-tag.green  { background: rgba(16,185,129,0.1); color: var(--green);   border: 1px solid rgba(16,185,129,0.2); }
+        .chart-tag.purple { background: rgba(124,58,237,0.1); color: var(--accent3); border: 1px solid rgba(124,58,237,0.2); }
+
+        canvas { max-height: 240px; }
+
+        .predictions-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .pred-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .pred-day {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem 0.5rem;
+            text-align: center;
+            transition: border-color 0.2s, transform 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .pred-day:hover { border-color: var(--accent); transform: translateY(-2px); }
+        .pred-day::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent3)); opacity: 0; transition: opacity 0.2s; }
+        .pred-day:hover::after { opacity: 1; }
+
+        .pred-day-name { font-family: var(--font-mono); font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; }
+        .pred-day-num  { font-size: 1rem; font-weight: 700; color: var(--accent); margin-bottom: 0.2rem; }
+        .pred-day-unit { font-family: var(--font-mono); font-size: 0.55rem; color: var(--muted); }
+
+        /* ── Custom Prediction Form ── */
+        .custom-pred-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr) auto;
+            gap: 1rem;
+            margin-top: 1rem;
+            align-items: end;
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+
+        .form-label {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .form-input {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.65rem 0.9rem;
+            color: var(--text);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            outline: none;
+            transition: border-color 0.2s;
+            width: 100%;
+        }
+
+        .form-input:focus { border-color: var(--accent); }
+        .form-input::placeholder { color: var(--muted); }
+
+        .predict-btn {
+            background: linear-gradient(135deg, var(--accent), var(--accent3));
+            border: none;
+            border-radius: 8px;
+            padding: 0.65rem 1.5rem;
+            color: #fff;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: 0.05em;
+            transition: opacity 0.2s, transform 0.1s;
+            white-space: nowrap;
+        }
+
+        .predict-btn:hover   { opacity: 0.9; transform: translateY(-1px); }
+        .predict-btn:active  { transform: translateY(0); }
+        .predict-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .result-box {
+            margin-top: 1.25rem;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.25rem 1.5rem;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .result-box.visible { display: flex; animation: fadeUp 0.3s ease both; }
+
+        .result-label { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }
+        .result-value { font-size: 2rem; font-weight: 800; color: var(--accent); letter-spacing: -0.03em; }
+        .result-unit  { font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); }
+
+        .result-meta { text-align: right; }
+        .result-meta .meta-day  { font-size: 1rem; font-weight: 700; color: var(--text); }
+        .result-meta .meta-date { font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); margin-top: 0.2rem; }
+
+        .result-bar {
+            flex: 1;
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+            min-width: 100px;
+        }
+
+        .result-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--accent3));
+            border-radius: 3px;
+            transition: width 0.8s ease;
+            width: 0%;
+        }
+
+        footer {
+            border-top: 1px solid var(--border);
+            padding-top: 1.5rem;
+            margin-top: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        footer p { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); }
+
+        .model-tag {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            padding: 0.3rem 0.7rem;
+            background: rgba(124,58,237,0.1);
+            border: 1px solid rgba(124,58,237,0.3);
+            color: var(--accent3);
+            border-radius: 6px;
+        }
+
+        .loading { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); text-align: center; padding: 2rem; }
+        .error   { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent2); text-align: center; padding: 1rem; }
+
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+
+    <header>
+        <div class="header-left">
+            <h1>Electricity Consumption<br>Prediction Dashboard</h1>
+            <p>DATASET: 2013–2016 &nbsp;|&nbsp; 1,461 DAILY RECORDS &nbsp;|&nbsp; RANDOM FOREST REGRESSOR</p>
+        </div>
+        <div class="badge">MODEL ACTIVE &nbsp; R² = 0.906</div>
+    </header>
+
+    <!-- Stats -->
+    <div class="stats-row">
+        <div class="stat-card c1">
+            <div class="stat-label">Mean Daily Consumption</div>
+            <div class="stat-value" id="stat-mean">—</div>
+            <div class="stat-unit">kWh / day</div>
+        </div>
+        <div class="stat-card c2">
+            <div class="stat-label">Peak Consumption</div>
+            <div class="stat-value" id="stat-max">—</div>
+            <div class="stat-unit">kWh / day</div>
+        </div>
+        <div class="stat-card c3">
+            <div class="stat-label">Minimum Consumption</div>
+            <div class="stat-value" id="stat-min">—</div>
+            <div class="stat-unit">kWh / day</div>
+        </div>
+        <div class="stat-card c4">
+            <div class="stat-label">Std Deviation</div>
+            <div class="stat-value" id="stat-std">—</div>
+            <div class="stat-unit">kWh</div>
+        </div>
+    </div>
+
+    <!-- Model Metrics -->
+    <div class="model-row">
+        <div class="metric-card">
+            <div class="metric-icon mae">📉</div>
+            <div>
+                <div class="metric-name">MAE — Mean Absolute Error</div>
+                <div class="metric-val" style="color:var(--accent)">1,420 kWh</div>
+                <div class="metric-desc">Average prediction error per day (~2.9%)</div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon rmse">📊</div>
+            <div>
+                <div class="metric-name">RMSE — Root Mean Squared Error</div>
+                <div class="metric-val" style="color:var(--accent2)">2,143 kWh</div>
+                <div class="metric-desc">Penalizes larger errors more than MAE</div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon r2">✅</div>
+            <div>
+                <div class="metric-name">R² — Coefficient of Determination</div>
+                <div class="metric-val" style="color:var(--green)">0.906</div>
+                <div class="metric-desc">Model explains 90.6% of consumption variance</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Prediction -->
+    <div class="custom-pred-card">
+        <div class="chart-header">
+            <div>
+                <div class="chart-title">Custom Day Prediction</div>
+                <div class="chart-subtitle">Enter a specific date and conditions to get a single-day forecast from the model</div>
+            </div>
+            <span class="chart-tag blue">CUSTOM FORECAST</span>
+        </div>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Date</label>
+                <input class="form-input" type="date" id="input-date" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Max Temp (°C)</label>
+                <input class="form-input" type="number" id="input-tmax" placeholder="e.g. 28" min="-10" max="50" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Yesterday's Consumption (kWh)</label>
+                <input class="form-input" type="number" id="input-lag1" placeholder="e.g. 45000" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">7 Days Ago Consumption (kWh)</label>
+                <input class="form-input" type="number" id="input-lag7" placeholder="e.g. 44000" />
+            </div>
+            <button class="predict-btn" id="predict-btn" onclick="predictDay()">PREDICT</button>
+        </div>
+
+        <div class="result-box" id="result-box">
+            <div>
+                <div class="result-label">Predicted Consumption</div>
+                <div class="result-value" id="result-value">—</div>
+                <div class="result-unit">kWh</div>
+            </div>
+            <div class="result-bar">
+                <div class="result-bar-fill" id="result-bar-fill"></div>
+            </div>
+            <div class="result-meta">
+                <div class="meta-day"  id="result-day">—</div>
+                <div class="meta-date" id="result-date">—</div>
+            </div>
+        </div>
+
+        <div id="predict-error" class="error" style="display:none"></div>
+    </div>
+
+    <!-- Charts row 1 -->
+    <div class="charts-grid">
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">Monthly Average Consumption</div>
+                    <div class="chart-subtitle">2013 – 2016 · Seasonal patterns clearly visible</div>
+                </div>
+                <span class="chart-tag blue">SEASONALITY</span>
+            </div>
+            <canvas id="monthlyChart"></canvas>
+        </div>
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">Avg by Day of Week</div>
+                    <div class="chart-subtitle">Sunday lowest · Thursday peak</div>
+                </div>
+                <span class="chart-tag orange">WEEKLY PATTERN</span>
+            </div>
+            <canvas id="dowChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Charts row 2 -->
+    <div class="charts-grid-2">
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">Recent 60 Days</div>
+                    <div class="chart-subtitle">Nov – Dec 2016</div>
+                </div>
+                <span class="chart-tag green">RECENT TREND</span>
+            </div>
+            <canvas id="recentChart"></canvas>
+        </div>
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">Consumption vs Temperature</div>
+                    <div class="chart-subtitle">J-shape non-linear relationship</div>
+                </div>
+                <span class="chart-tag purple">CORRELATION</span>
+            </div>
+            <canvas id="scatterChart"></canvas>
+        </div>
+    </div>
+
+    <!-- 7-day forecast -->
+    <div class="predictions-card">
+        <div class="chart-header">
+            <div>
+                <div class="chart-title">7-Day Forecast</div>
+                <div class="chart-subtitle">Live predictions from the trained Random Forest model</div>
+            </div>
+            <span class="chart-tag blue">LIVE FORECAST</span>
+        </div>
+        <div class="pred-grid" id="pred-grid">
+            <div class="loading" style="grid-column:1/-1">Loading predictions from model...</div>
+        </div>
+    </div>
+
+    <footer>
+        <p>Ahmed Azizi · Industrial Networking & AI Engineering · Machine Learning Homework · 2025</p>
+        <span class="model-tag">RandomForestRegressor · n_estimators=200 · max_depth=12 · min_samples_split=3</span>
+    </footer>
+
+</div>
+
+<script>
+    const chartDefaults = {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                backgroundColor: '#1a2236', borderColor: '#1e2d45', borderWidth: 1,
+                titleFont: { family: 'Space Mono', size: 11 },
+                bodyFont:  { family: 'Space Mono', size: 11 },
+                titleColor: '#e2e8f0', bodyColor: '#94a3b8',
+                callbacks: { label: ctx => ' ' + ctx.parsed.y.toLocaleString() + ' kWh' }
+            }
+        },
+        scales: {
+            x: { grid: { color: 'rgba(30,45,69,0.8)' }, ticks: { color: '#64748b', font: { family: 'Space Mono', size: 9 }, maxTicksLimit: 12 } },
+            y: { grid: { color: 'rgba(30,45,69,0.8)' }, ticks: { color: '#64748b', font: { family: 'Space Mono', size: 9 }, callback: v => (v/1000).toFixed(0)+'k' } }
+        }
+    };
+
+    // ── Historical data ───────────────────────────────────────────
+    fetch('/data')
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('stat-mean').textContent = data.stats.mean.toLocaleString();
+            document.getElementById('stat-max').textContent  = data.stats.max.toLocaleString();
+            document.getElementById('stat-min').textContent  = data.stats.min.toLocaleString();
+            document.getElementById('stat-std').textContent  = data.stats.std.toLocaleString();
+
+            new Chart(document.getElementById('monthlyChart'), {
+                type: 'line',
+                data: {
+                    labels: data.monthly_labels,
+                    datasets: [{ data: data.monthly_values, borderColor: '#00d4ff', backgroundColor: 'rgba(0,212,255,0.05)', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#00d4ff', fill: true, tension: 0.3 }]
+                },
+                options: chartDefaults
+            });
+
+            new Chart(document.getElementById('dowChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.dow_labels,
+                    datasets: [{
+                        data: data.dow_values,
+                        backgroundColor: ['rgba(124,58,237,0.6)','rgba(0,212,255,0.6)','rgba(0,212,255,0.6)','rgba(0,212,255,0.6)','rgba(255,107,53,0.7)','rgba(255,107,53,0.6)','rgba(0,212,255,0.4)'],
+                        borderColor: ['#7c3aed','#00d4ff','#00d4ff','#00d4ff','#ff6b35','#ff6b35','#00d4ff'],
+                        borderWidth: 1, borderRadius: 4
+                    }]
+                },
+                options: chartDefaults
+            });
+
+            new Chart(document.getElementById('recentChart'), {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 60}, (_, i) => `Day ${i+1}`),
+                    datasets: [{ data: data.last60_values, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.05)', borderWidth: 1.5, pointRadius: 0, fill: true, tension: 0.2 }]
+                },
+                options: chartDefaults
+            });
+
+            const scatterData = data.tmax.filter((_, i) => i % 3 === 0).map((t, i) => ({ x: t, y: data.energie[i * 3] }));
+            new Chart(document.getElementById('scatterChart'), {
+                type: 'scatter',
+                data: { datasets: [{ data: scatterData, backgroundColor: 'rgba(124,58,237,0.25)', borderColor: 'rgba(124,58,237,0.6)', borderWidth: 0.5, pointRadius: 3 }] },
+                options: {
+                    ...chartDefaults,
+                    scales: {
+                        x: { ...chartDefaults.scales.x, title: { display: true, text: 'Tmax (°C)', color: '#64748b', font: { family: 'Space Mono', size: 10 } } },
+                        y: { ...chartDefaults.scales.y, title: { display: true, text: 'Energie (kWh)', color: '#64748b', font: { family: 'Space Mono', size: 10 } } }
+                    }
+                }
+            });
+        });
+
+    // ── 7-day forecast ────────────────────────────────────────────
+    fetch('/predict')
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('pred-grid').innerHTML = data.predictions.map(p => `
+      <div class="pred-day">
+        <div class="pred-day-name">${p.day_name} · Day ${p.day}</div>
+        <div class="pred-day-num">${p.value.toLocaleString()}</div>
+        <div class="pred-day-unit">kWh</div>
+      </div>
+    `).join('');
+        });
+
+    // ── Custom day prediction ─────────────────────────────────────
+    function predictDay() {
+        const date = document.getElementById('input-date').value;
+        const tmax = document.getElementById('input-tmax').value;
+        const lag1 = document.getElementById('input-lag1').value;
+        const lag7 = document.getElementById('input-lag7').value;
+        const errBox = document.getElementById('predict-error');
+
+        errBox.style.display = 'none';
+
+        if (!date || !tmax || !lag1 || !lag7) {
+            errBox.textContent = '⚠ Please fill in all fields before predicting.';
+            errBox.style.display = 'block';
+            return;
+        }
+
+        const btn = document.getElementById('predict-btn');
+        btn.disabled = true;
+        btn.textContent = 'PREDICTING...';
+
+        // Convert date from YYYY-MM-DD (HTML input) to DD/MM/YYYY (our format)
+        const [y, m, d] = date.split('-');
+        const formattedDate = `${d}/${m}/${y}`;
+
+        fetch('/predict_day', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date: formattedDate, tmax, lag1, lag7 })
+        })
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('result-value').textContent = data.predicted.toLocaleString();
+                document.getElementById('result-day').textContent   = data.day_name;
+                document.getElementById('result-date').textContent  = data.date;
+
+                // Fill bar relative to max (74027)
+                const pct = Math.min((data.predicted / 74027) * 100, 100);
+                document.getElementById('result-box').classList.add('visible');
+                setTimeout(() => {
+                    document.getElementById('result-bar-fill').style.width = pct + '%';
+                }, 100);
+            })
+            .catch(() => {
+                errBox.textContent = '⚠ Server error. Make sure app.py is running.';
+                errBox.style.display = 'block';
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.textContent = 'PREDICT';
+            });
+    }
+</script>
+</body>
+</html>
